@@ -1,0 +1,9 @@
+2. Application Layer (OutpatientClinic.Application)
+Purpose:
+Business Use Cases: This layer orchestrates the business logic by implementing use cases and application services. It defines how your domain is used to accomplish tasks.
+Decoupling from Infrastructure: It contains interfaces and logic that are agnostic of how data is stored or how the system is accessed, keeping your core logic independent.
+What It Contains:
+DTOs (Data Transfer Objects): Objects that carry data between processes, particularly from the application layer to the presentation layer.
+Services & Handlers: Classes that implement business operations and potentially use patterns like CQRS (commands/queries) with tools like MediatR.
+Interfaces: Abstractions (e.g., repository interfaces) that the Infrastructure layer will implement.
+Validation Logic: With libraries like FluentValidation, to enforce business rules before processing commands or queries.
