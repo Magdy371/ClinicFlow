@@ -1,0 +1,6 @@
+@OutpatientClinic.API_HostAddress = http://localhost:5219
+
+GET {{OutpatientClinic.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
