@@ -11,4 +11,13 @@
     <ProjectReference Include="..\OutpatientClinic.Domain\OutpatientClinic.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Data\" />
+    <Folder Include="Migrations\" />
+    <Folder Include="Identity\" />
+    <Folder Include="ExternalServices\" />
+    <Folder Include="Security\" />
+    <Folder Include="Repositories\" />
+  </ItemGroup>
+
 </Project>
