@@ -27,4 +27,10 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="IntegrationTests\" />
+    <Folder Include="Mocks\" />
+    <Folder Include="UnitTests\" />
+  </ItemGroup>
+
 </Project>
