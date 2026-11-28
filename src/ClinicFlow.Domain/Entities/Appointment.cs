@@ -1,0 +1,74 @@
+using ClinicFlow.Domain.Common;
+using ClinicFlow.Domain.Enums;
+using ClinicFlow.Domain.Exceptions;
+
+namespace ClinicFlow.Domain.Entities;
+
+public sealed class Appointment : AuditableEntity
+{
+    public Guid ClinicId { get; private set; }
+    public Guid PatientId { get; private set; }
+    public Guid DoctorId { get; private set; }
+    public DateTimeOffset ScheduledStartUtc { get; private set; }
+    public DateTimeOffset ScheduledEndUtc { get; private set; }
+    public AppointmentStatus Status { get; private set; } = AppointmentStatus.Scheduled;
+    public string Reason { get; private set; } = string.Empty;
+    public string? Notes { get; private set; }
+    public string? IdempotencyKey { get; private set; }
+
+    public Clinic Clinic { get; private set; } = null!;
+    public Patient Patient { get; private set; } = null!;
+    public DoctorProfile Doctor { get; private set; } = null!;
+
+    private Appointment() { }
+
+    public Appointment(
+        Guid clinicId,
+        Guid patientId,
+        Guid doctorId,
+        DateTimeOffset scheduledStartUtc,
+        DateTimeOffset scheduledEndUtc,
+        string reason,
+        string? idempotencyKey = null)
+    {
+        if (scheduledEndUtc <= scheduledStartUtc)
+            throw new DomainException("INVALID_TIME_RANGE", "Appointment end time must be after start time.");
+
+        if ((scheduledEndUtc - scheduledStartUtc) > TimeSpan.FromHours(4))
+            throw new DomainException("SLOT_TOO_LONG", "Outpatient appointments cannot exceed 4 hours.");
+
+        ClinicId = clinicId;
+        PatientId = patientId;
+        DoctorId = doctorId;
+        ScheduledStartUtc = scheduledStartUtc;
+        ScheduledEndUtc = scheduledEndUtc;
+        Reason = reason.Trim();
+        IdempotencyKey = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim();
+    }
+
+    /// <summary>
+    /// Enforces a strict clinical workflow state machine for appointment transitions.
+    /// </summary>
+    public void TransitionTo(AppointmentStatus nextStatus, string? notes = null)
+    {
+        var allowed = (Status, nextStatus) switch
+        {
+            (AppointmentStatus.Scheduled, AppointmentStatus.CheckedIn) => true,
+            (AppointmentStatus.Scheduled, AppointmentStatus.Cancelled) => true,
+            (AppointmentStatus.Scheduled, AppointmentStatus.NoShow) => true,
+            (AppointmentStatus.CheckedIn, AppointmentStatus.InProgress) => true,
+            (AppointmentStatus.CheckedIn, AppointmentStatus.Cancelled) => true,
+            (AppointmentStatus.InProgress, AppointmentStatus.Completed) => true,
+            _ => false
+        };
+
+        if (!allowed)
+            throw new DomainException(
+                "INVALID_STATUS_TRANSITION",
+                $"Cannot transition appointment from {Status} to {nextStatus}.");
+
+        Status = nextStatus;
+        if (!string.IsNullOrWhiteSpace(notes))
+            Notes = notes.Trim();
+    }
+}

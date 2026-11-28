@@ -1,50 +1,34 @@
-# ClinicFlow
-ClinicFlow: Modern Outpatient Clinic Management System
-Tagline: "Empowering Clinics, Enhancing Care."
+# ClinicFlow — Refactored Outpatient Clinic System (.NET 11 & C# 15)
 
-ClinicFlow is a comprehensive, secure, and scalable software solution designed to streamline operations for outpatient clinics. Built on ASP.NET Core with Clean Architecture, it centralizes patient care workflows, administrative tasks, and medical data management into a single intuitive platform.
+Modernized Clean Architecture implementation of ClinicFlow targeting **.NET 11** (`net11.0`) and **C# 15** with **PostgreSQL 17**, **HybridCache + Redis**, and **Permission-Based RBAC**.
 
-Key Features
-Patient-Centric Care:
+> **LTS Note:** To target **.NET 10 LTS** instead of `.NET 11` (STS), update `<TargetFramework>net10.0</TargetFramework>` and `<LangVersion>14.0</LangVersion>` in `Directory.Build.props` and align `11.0.0` package versions in `Directory.Packages.props` to `10.0.0`.
 
-Schedule, track, and manage appointments with real-time status updates.
+## Quick Start (Docker Compose)
 
-Maintain detailed electronic medical records (EMRs), including diagnoses, prescriptions, and lab results.
+```bash
+docker compose up --build
+```
 
-Automate insurance verification and billing workflows.
+- **API:** `http://localhost:8080`
+- **OpenAPI Spec:** `http://localhost:8080/openapi/v1.json`
+- **Health Checks:** `GET /health/live` and `GET /health/ready`
+- **Dev Bootstrap Admin:** `admin@clinicflow.local` / `ChangeMe!12345`
 
-Clinic Operations:
+## Local Development (.NET 11 SDK)
 
-Track inventory levels, supplier orders, and medication stock across facilities.
+```bash
+# 1. Start PostgreSQL & Redis
+docker compose up -d postgres redis
 
-Manage staff roles, departments, and clinic locations with granular access controls.
+# 2. Build & run unit tests
+dotnet test ClinicFlow.sln
 
-Generate reports on patient demographics, billing status, and resource utilization.
+# 3. Apply PostgreSQL exclusion constraint & BRIN index after first startup/migration
+psql "Host=localhost;Port=5432;Database=clinicflow;Username=clinicflow;Password=clinicflow_dev" -f database/init_schema_and_indexes.sql
 
-Clinical Tools:
+# 4. Run the API
+dotnet run --project src/ClinicFlow.API
+```
 
-Digital prescriptions with dosage instructions and medication history.
-
-Lab test integration: Order tests, view results, and link them to patient records.
-
-Multi-clinic support for healthcare networks.
-
-Technical Strengths
-Architecture: Clean Architecture ensures separation of concerns, testability, and adaptability.
-
-Security: Role-based access (RBAC), audit logging, and encrypted patient data.
-
-Scalability: Modular design allows easy integration of new features (e.g., telemedicine).
-
-Database: Built on SQL Server with optimized indexes and soft delete patterns.
-
-Who Benefits?
-Outpatient Clinics: Reduce administrative overhead and focus on patient care.
-
-Doctors/Nurses: Access patient histories instantly and avoid redundant paperwork.
-
-Administrators: Monitor clinic performance and compliance through dashboards.
-
-Patients: Enjoy faster check-ins, transparent billing, and centralized health records.
-
-ClinicFlow bridges the gap between modern technology and compassionate healthcare, enabling clinics to deliver efficient, error-free care while maintaining strict compliance with medical regulations.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full system design, PostgreSQL indexing matrix, HybridCache invalidation strategy, and RBAC permission model.
