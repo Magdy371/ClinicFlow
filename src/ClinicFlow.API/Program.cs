@@ -7,7 +7,7 @@ using ClinicFlow.Application.Interfaces;
 using ClinicFlow.Infrastructure;
 using ClinicFlow.Infrastructure.Persistence;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.EntityFrameworkCore;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -51,6 +51,12 @@ app.UseExceptionHandler();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.MapScalarApiReference(options =>
+    {
+        options.Title = "ClinicFlow API (.NET 11)";
+        options.Theme = ScalarTheme.Moon;
+    });
+    app.MapGet("/", () => Results.Redirect("/scalar/v1")).ExcludeFromDescription();
 
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<ClinicFlowDbContext>();
