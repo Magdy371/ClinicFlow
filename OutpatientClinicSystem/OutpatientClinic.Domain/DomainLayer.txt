@@ -1,9 +1,0 @@
-Domain Layer (OutpatientClinic.Domain)
-Purpose:
-Core Business Logic: This layer is the heart of your application. It contains your business entities, value objects, and the core rules and policies that govern your system.
-No External Dependencies: It's designed to be free of any dependencies on external libraries, frameworks, or data access concerns. This ensures that your business logic remains pure and easy to test.
-What It Contains:
-Entities: Classes that represent key concepts in your domain (e.g., Patient, Appointment).
-Value Objects: Immutable types that encapsulate specific values and their related logic (e.g., Email, Address).
-Domain Exceptions: Custom exceptions that express business rule violations.
-Interfaces (optional): If you need to define contracts for domain services that can be implemented in other layers.
