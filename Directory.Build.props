@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <!-- Latest .NET 11 (STS, Nov 2026) with C# 15. Switch to net10.0 for LTS if preferred. -->
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>15.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+</Project>

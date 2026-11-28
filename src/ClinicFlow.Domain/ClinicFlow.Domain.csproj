@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>ClinicFlow.Domain</RootNamespace>
+    <AssemblyName>ClinicFlow.Domain</AssemblyName>
+  </PropertyGroup>
+</Project>
