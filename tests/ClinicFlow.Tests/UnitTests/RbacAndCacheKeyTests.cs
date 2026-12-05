@@ -6,18 +6,18 @@ namespace ClinicFlow.Tests.UnitTests;
 public sealed class RbacAndCacheKeyTests
 {
     [Fact]
-    public void SuperAdmin_ContainsEverySystemPermission()
+    public void MasterAdmin_ContainsEverySystemPermission()
     {
-        var superAdminPerms = SystemRoles.DefaultRolePermissions[SystemRoles.SuperAdmin];
-        Assert.All(Permissions.All, perm => Assert.Contains(perm, superAdminPerms));
+        var masterAdminPerms = SystemRoles.DefaultRolePermissions[SystemRoles.MasterAdmin];
+        Assert.All(Permissions.All, perm => Assert.Contains(perm, masterAdminPerms));
     }
 
     [Fact]
-    public void Receptionist_CannotWriteMedicalRecordsOrIssuePrescriptions()
+    public void Receptionist_CannotWriteMedicalRecordsOrManageRbac()
     {
         var perms = SystemRoles.DefaultRolePermissions[SystemRoles.Receptionist];
         Assert.DoesNotContain(Permissions.MedicalRecordsWrite, perms);
-        Assert.DoesNotContain(Permissions.PrescriptionsIssue, perms);
+        Assert.DoesNotContain(Permissions.RbacAssign, perms);
     }
 
     [Fact]

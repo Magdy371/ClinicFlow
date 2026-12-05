@@ -10,6 +10,13 @@ public enum AppointmentStatus
     NoShow = 5
 }
 
+public enum VisitType
+{
+    FirstVisit = 0,
+    Revision = 1,
+    Consultation = 2
+}
+
 public enum Gender
 {
     Unspecified = 0,
@@ -35,6 +42,16 @@ public enum LabOrderStatus
     Cancelled = 4
 }
 
+public enum ImagingModality
+{
+    XRay = 0,
+    CT = 1,
+    MRI = 2,
+    Ultrasound = 3,
+    LabReport = 4,
+    Other = 5
+}
+
 public enum InvoiceStatus
 {
     Draft = 0,
@@ -43,4 +60,29 @@ public enum InvoiceStatus
     PartiallyPaid = 3,
     Paid = 4,
     Voided = 5
+}
+
+public enum PaymentMethod
+{
+    Cash = 0,
+    Card = 1,
+    Online = 2,
+    Insurance = 3
+}
+
+public enum PaymentStatus
+{
+    Completed = 0,
+    Refunded = 1,
+    Failed = 2
+}
+
+public enum NotificationType
+{
+    AppointmentReminder = 0,
+    RevisionWindowExpiring = 1,
+    PrescriptionIssued = 2,
+    ImagingReady = 3,
+    PaymentReceived = 4,
+    General = 5
 }

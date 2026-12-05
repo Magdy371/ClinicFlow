@@ -13,8 +13,10 @@ public sealed class ClinicFlowDbContext(DbContextOptions<ClinicFlowDbContext> op
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<User> Users => Set<User>();
     public DbSet<Role> Roles => Set<Role>();
+    public DbSet<Permission> Permissions => Set<Permission>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+    public DbSet<UserPermission> UserPermissions => Set<UserPermission>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Patient> Patients => Set<Patient>();
     public DbSet<DoctorProfile> DoctorProfiles => Set<DoctorProfile>();
@@ -22,7 +24,10 @@ public sealed class ClinicFlowDbContext(DbContextOptions<ClinicFlowDbContext> op
     public DbSet<MedicalRecord> MedicalRecords => Set<MedicalRecord>();
     public DbSet<Prescription> Prescriptions => Set<Prescription>();
     public DbSet<LabOrder> LabOrders => Set<LabOrder>();
+    public DbSet<MedicalAttachment> MedicalAttachments => Set<MedicalAttachment>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<PatientNotification> PatientNotifications => Set<PatientNotification>();
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
@@ -30,13 +35,11 @@ public sealed class ClinicFlowDbContext(DbContextOptions<ClinicFlowDbContext> op
     {
         base.OnModelCreating(modelBuilder);
 
-        // Enable PostgreSQL extensions required for trigram search and overlap exclusion constraints
         modelBuilder.HasPostgresExtension("pg_trgm");
         modelBuilder.HasPostgresExtension("btree_gist");
 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ClinicFlowDbContext).Assembly);
 
-        // Apply global soft-delete filter & PostgreSQL xmin optimistic concurrency token
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
             if (!typeof(AuditableEntity).IsAssignableFrom(entityType.ClrType))
