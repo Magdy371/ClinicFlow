@@ -1,16 +1,20 @@
 using System.Text;
 using ClinicFlow.Application.Interfaces;
+using ClinicFlow.Infrastructure.BackgroundJobs;
 using ClinicFlow.Infrastructure.Caching;
 using ClinicFlow.Infrastructure.Persistence;
 using ClinicFlow.Infrastructure.Persistence.Interceptors;
 using ClinicFlow.Infrastructure.Persistence.Repositories;
+using ClinicFlow.Infrastructure.Realtime;
 using ClinicFlow.Infrastructure.Security;
+using ClinicFlow.Infrastructure.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
+using StackExchange.Redis;
 
 namespace ClinicFlow.Infrastructure;
 
@@ -19,7 +23,6 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services, IConfiguration configuration)
     {
-        // 1. PostgreSQL + EF Core 11 with connection resiliency & audit interceptor
         services.AddScoped<AuditableEntityInterceptor>();
         services.AddDbContext<ClinicFlowDbContext>((sp, options) =>
         {
@@ -36,29 +39,34 @@ public static class DependencyInjection
 
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<ClinicFlowDbContext>());
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IRbacRepository, RbacRepository>();
+        services.AddScoped<IDoctorRepository, DoctorRepository>();
         services.AddScoped<IPatientRepository, PatientRepository>();
         services.AddScoped<IAppointmentRepository, AppointmentRepository>();
         services.AddScoped<IMedicalRecordRepository, MedicalRecordRepository>();
+        services.AddScoped<IPrescriptionRepository, PrescriptionRepository>();
+        services.AddScoped<IMedicalAttachmentRepository, MedicalAttachmentRepository>();
+        services.AddScoped<IBillingRepository, BillingRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<IPatientHistoryQueryService, ParallelPatientHistoryQueryService>();
 
-        // 2. Two-tier Caching: HybridCache (L1 Memory) + Redis (L2 Distributed)
         var redisConn = configuration.GetConnectionString("Redis");
         if (!string.IsNullOrWhiteSpace(redisConn))
         {
-            services.AddStackExchangeRedisCache(opts =>
-            {
-                opts.Configuration = redisConn;
-                opts.InstanceName = "clinicflow:";
-            });
+            var cfg = ConfigurationOptions.Parse(redisConn);
+            cfg.AbortOnConnectFail = false;
+            services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(cfg));
+        }
+        else
+        {
+            services.AddSingleton<IConnectionMultiplexer>(_ => null!);
         }
 
-        services.AddHybridCache(opts =>
-        {
-            opts.MaximumPayloadBytes = 1024 * 1024;
-            opts.MaximumKeyLength = 256;
-        });
-        services.AddSingleton<ICacheService, HybridCacheService>();
+        services.AddSingleton<ICacheService, StatelessRedisCacheService>();
+        services.AddSingleton<IFileStorageService, LocalFileStorageService>();
+        services.AddSingleton<ISseNotificationBroker, SseNotificationBroker>();
+        services.AddHostedService<RevisitReminderBackgroundService>();
 
-        // 3. JWT Authentication & Dynamic Permission-Based RBAC
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         var jwt = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
 

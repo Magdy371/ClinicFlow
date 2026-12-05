@@ -31,5 +31,5 @@ public sealed class CurrentUserService(IHttpContextAccessor httpContextAccessor)
     public IReadOnlyCollection<string> Roles
         => Principal?.FindAll(ClaimTypes.Role).Select(c => c.Value).ToArray() ?? [];
 
-    public bool IsSuperAdmin => Roles.Contains(SystemRoles.SuperAdmin, StringComparer.OrdinalIgnoreCase);
+    public bool IsSuperAdmin => Roles.Contains(SystemRoles.MasterAdmin, StringComparer.OrdinalIgnoreCase);
 }

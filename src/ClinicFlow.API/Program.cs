@@ -1,5 +1,4 @@
 using System.Threading.RateLimiting;
-using ClinicFlow.API.Endpoints;
 using ClinicFlow.API.Middleware;
 using ClinicFlow.API.Services;
 using ClinicFlow.Application;
@@ -7,7 +6,9 @@ using ClinicFlow.Application.Interfaces;
 using ClinicFlow.Infrastructure;
 using ClinicFlow.Infrastructure.Persistence;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
+using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,11 +18,11 @@ builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
+builder.Services.AddControllers();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 
-// Built-in Rate Limiting (protects auth endpoints from brute force & API from bursts)
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -61,7 +62,7 @@ if (app.Environment.IsDevelopment())
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<ClinicFlowDbContext>();
     var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
-    await db.Database.EnsureCreatedAsync();
+    await db.Database.MigrateAsync();
     await DatabaseSeeder.SeedAsync(db, hasher);
 }
 
@@ -71,12 +72,15 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapHealthChecks("/health/live");
-app.MapGet("/health/ready", async (ClinicFlowDbContext db, CancellationToken ct) =>
+app.MapGet("/health/ready", async (ClinicFlowDbContext db, IConnectionMultiplexer? redis, CancellationToken ct) =>
 {
-    var canConnect = await db.Database.CanConnectAsync(ct);
-    return canConnect ? Results.Ok(new { status = "Healthy" }) : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    var pgOk = await db.Database.CanConnectAsync(ct);
+    var redisOk = redis is { IsConnected: true };
+    return pgOk
+        ? Results.Ok(new { status = "Healthy", postgres = pgOk, redis = redisOk })
+        : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
 }).AllowAnonymous();
 
-app.MapClinicFlowEndpoints();
+app.MapControllers();
 
 app.Run();

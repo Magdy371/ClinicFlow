@@ -3,6 +3,7 @@ using ClinicFlow.Application.Common;
 using ClinicFlow.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace ClinicFlow.Infrastructure.Security;
@@ -12,10 +13,6 @@ public sealed class PermissionRequirement(string permission) : IAuthorizationReq
     public string Permission { get; } = permission;
 }
 
-/// <summary>
-/// Dynamically materializes an AuthorizationPolicy for any permission string ("perm:patients:write"),
-/// eliminating brittle hardcoded policy registrations.
-/// </summary>
 public sealed class PermissionPolicyProvider(IOptions<AuthorizationOptions> options)
     : DefaultAuthorizationPolicyProvider(options)
 {
@@ -35,10 +32,11 @@ public sealed class PermissionPolicyProvider(IOptions<AuthorizationOptions> opti
 }
 
 /// <summary>
-/// Evaluates RBAC permissions from HybridCache (L1 + Redis L2) so permission revocations
-/// take effect immediately via tag invalidation without waiting for JWT expiration.
+/// Stateless Redis-first permission authorization handler with automatic PostgreSQL fallback.
 /// </summary>
-public sealed class PermissionAuthorizationHandler(IServiceScopeFactory scopeFactory)
+public sealed class PermissionAuthorizationHandler(
+    IServiceScopeFactory scopeFactory,
+    ILogger<PermissionAuthorizationHandler> logger)
     : AuthorizationHandler<PermissionRequirement>
 {
     protected override async Task HandleRequirementAsync(
@@ -52,15 +50,24 @@ public sealed class PermissionAuthorizationHandler(IServiceScopeFactory scopeFac
 
         using var scope = scopeFactory.CreateScope();
         var cache = scope.ServiceProvider.GetRequiredService<ICacheService>();
-        var users = scope.ServiceProvider.GetRequiredService<IUserRepository>();
+        var rbac = scope.ServiceProvider.GetRequiredService<IRbacRepository>();
 
-        var permissions = await cache.GetOrCreateAsync(
-            CacheKeys.UserPermissions(userId),
-            async ct => (await users.GetEffectivePermissionsAsync(userId, ct)).ToArray(),
-            expiration: TimeSpan.FromMinutes(15),
-            tags: [CacheKeys.UserPermissionsTag(userId)]);
+        UserPermissionResolution resolution;
+        try
+        {
+            resolution = await cache.GetOrCreateAsync(
+                CacheKeys.UserPermissions(userId),
+                async ct => await rbac.ResolveUserPermissionsAsync(userId, ct),
+                expiration: TimeSpan.FromMinutes(15),
+                tags: [CacheKeys.UserPermissionsTag(userId), CacheKeys.AllRbacTag]);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Redis permission lookup failed for user {UserId}; falling back to PostgreSQL.", userId);
+            resolution = await rbac.ResolveUserPermissionsAsync(userId);
+        }
 
-        if (permissions.Contains(requirement.Permission, StringComparer.OrdinalIgnoreCase))
+        if (resolution.EffectivePermissions.Contains(requirement.Permission, StringComparer.OrdinalIgnoreCase))
             context.Succeed(requirement);
     }
 }

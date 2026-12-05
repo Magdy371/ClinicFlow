@@ -23,12 +23,10 @@ public sealed class UserRepository(ClinicFlowDbContext db) : IUserRepository
             .FirstOrDefaultAsync(u => u.Id == userId, ct);
 
     public async Task<IReadOnlyList<string>> GetEffectivePermissionsAsync(Guid userId, CancellationToken ct = default)
-        => await db.UserRoles
-            .AsNoTracking()
-            .Where(ur => ur.UserId == userId)
-            .SelectMany(ur => ur.Role.RolePermissions.Select(rp => rp.Permission))
-            .Distinct()
-            .ToArrayAsync(ct);
+    {
+        var resolved = await new RbacRepository(db).ResolveUserPermissionsAsync(userId, ct);
+        return resolved.EffectivePermissions;
+    }
 
     public Task<RefreshToken?> GetRefreshTokenByHashAsync(string tokenHash, CancellationToken ct = default)
         => db.RefreshTokens.FirstOrDefaultAsync(rt => rt.TokenHash == tokenHash, ct);
@@ -133,6 +131,24 @@ public sealed class AppointmentRepository(ClinicFlowDbContext db) : IAppointment
             .OrderBy(a => a.ScheduledStartUtc)
             .ToArrayAsync(ct);
     }
+
+    public async Task<IReadOnlyList<Appointment>> GetUpcomingAppointmentsAsync(
+        DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct = default)
+        => await db.Appointments.AsNoTracking()
+            .Where(a => a.Status == AppointmentStatus.Scheduled
+                        && a.ScheduledStartUtc >= fromUtc
+                        && a.ScheduledStartUtc <= toUtc)
+            .ToArrayAsync(ct);
+
+    public async Task<IReadOnlyList<Appointment>> GetExpiringRevisionWindowsAsync(
+        DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct = default)
+        => await db.Appointments.AsNoTracking()
+            .Where(a => a.Status == AppointmentStatus.Completed
+                        && a.VisitType == VisitType.FirstVisit
+                        && a.RevisionEligibleUntilUtc != null
+                        && a.RevisionEligibleUntilUtc >= fromUtc
+                        && a.RevisionEligibleUntilUtc <= toUtc)
+            .ToArrayAsync(ct);
 
     public Task AddAsync(Appointment appointment, CancellationToken ct = default)
     {

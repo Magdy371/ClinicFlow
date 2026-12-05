@@ -10,6 +10,8 @@ public sealed class DoctorProfile : AuditableEntity
     public string LicenseNumber { get; private set; } = string.Empty;
     public string Specialization { get; private set; } = string.Empty;
     public decimal ConsultationFee { get; private set; }
+    public decimal RevisionFee { get; private set; }
+    public int FreeRevisionWindowDays { get; private set; } = 7;
     public bool IsAcceptingAppointments { get; private set; } = true;
 
     public User User { get; private set; } = null!;
@@ -24,7 +26,9 @@ public sealed class DoctorProfile : AuditableEntity
         Guid departmentId,
         string licenseNumber,
         string specialization,
-        decimal consultationFee)
+        decimal consultationFee,
+        int freeRevisionWindowDays = 7,
+        decimal revisionFee = 0m)
     {
         UserId = userId;
         ClinicId = clinicId;
@@ -32,5 +36,7 @@ public sealed class DoctorProfile : AuditableEntity
         LicenseNumber = licenseNumber.Trim().ToUpperInvariant();
         Specialization = specialization.Trim();
         ConsultationFee = consultationFee;
+        FreeRevisionWindowDays = Math.Max(0, freeRevisionWindowDays);
+        RevisionFee = Math.Max(0m, revisionFee);
     }
 }

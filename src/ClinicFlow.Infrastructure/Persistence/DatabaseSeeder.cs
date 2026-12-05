@@ -9,27 +9,50 @@ public static class DatabaseSeeder
 {
     public static async Task SeedAsync(ClinicFlowDbContext db, IPasswordHasher hasher, CancellationToken ct = default)
     {
-        // 1. Seed RBAC roles and default permission matrix
-        foreach (var (roleName, perms) in SystemRoles.DefaultRolePermissions)
+        // 1. Seed canonical Permission catalog into 'permissions' table
+        var existingPerms = await db.Permissions.ToDictionaryAsync(p => p.Code, StringComparer.OrdinalIgnoreCase, ct);
+        foreach (var item in Permissions.SeedCatalog)
         {
+            if (!existingPerms.TryGetValue(item.Code, out var perm))
+            {
+                perm = new Permission(item.Code, item.Module, item.Description, isSystem: true);
+                db.Permissions.Add(perm);
+                existingPerms[item.Code] = perm;
+            }
+        }
+        await db.SaveChangesAsync(ct);
+
+        // 2. Seed system roles (including MasterAdmin) and 'role_permissions' join table
+        foreach (var (roleName, permCodes) in SystemRoles.DefaultRolePermissions)
+        {
+            var normalized = roleName.ToUpperInvariant();
             var role = await db.Roles
                 .Include(r => r.RolePermissions)
-                .FirstOrDefaultAsync(r => r.Name == roleName, ct);
+                .FirstOrDefaultAsync(r => r.NormalizedName == normalized, ct);
 
             if (role is null)
             {
-                role = new Role(roleName, $"System role: {roleName}");
+                role = new Role(roleName, $"System role: {roleName}", isSystem: true);
                 db.Roles.Add(role);
             }
 
-            var existing = role.RolePermissions.Select(p => p.Permission).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (var perm in perms.Where(p => !existing.Contains(p)))
-                role.RolePermissions.Add(new RolePermission { Role = role, Permission = perm });
+            var linkedIds = role.RolePermissions.Select(rp => rp.PermissionId).ToHashSet();
+            foreach (var code in permCodes)
+            {
+                if (existingPerms.TryGetValue(code, out var perm) && !linkedIds.Contains(perm.Id))
+                {
+                    role.RolePermissions.Add(new RolePermission
+                    {
+                        Role = role,
+                        PermissionId = perm.Id,
+                        AssignedBy = "seeder"
+                    });
+                }
+            }
         }
-
         await db.SaveChangesAsync(ct);
 
-        // 2. Seed default clinic & department for local development
+        // 3. Seed default clinic & departments
         var clinic = await db.Clinics.FirstOrDefaultAsync(c => c.Code == "MAIN-01", ct);
         if (clinic is null)
         {
@@ -40,13 +63,13 @@ public static class DatabaseSeeder
             await db.SaveChangesAsync(ct);
         }
 
-        // 3. Seed default SuperAdmin if no users exist (dev bootstrap only)
+        // 4. Seed bootstrap MasterAdmin user
         if (!await db.Users.AnyAsync(ct))
         {
-            var adminRole = await db.Roles.SingleAsync(r => r.Name == SystemRoles.SuperAdmin, ct);
-            var admin = new User(clinic.Id, "admin@clinicflow.local", "ClinicFlow SuperAdmin", hasher.Hash("ChangeMe!12345"));
-            admin.UserRoles.Add(new UserRole { User = admin, RoleId = adminRole.Id });
-            db.Users.Add(admin);
+            var masterRole = await db.Roles.SingleAsync(r => r.NormalizedName == SystemRoles.MasterAdmin.ToUpperInvariant(), ct);
+            var masterAdmin = new User(clinic.Id, "admin@clinicflow.local", "ClinicFlow MasterAdmin", hasher.Hash("ChangeMe!12345"));
+            masterAdmin.UserRoles.Add(new UserRole { User = masterAdmin, RoleId = masterRole.Id, AssignedBy = "seeder" });
+            db.Users.Add(masterAdmin);
             await db.SaveChangesAsync(ct);
         }
     }

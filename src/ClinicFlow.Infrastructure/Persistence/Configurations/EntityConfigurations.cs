@@ -42,33 +42,13 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
     }
 }
 
-public sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
-{
-    public void Configure(EntityTypeBuilder<Role> b)
-    {
-        b.ToTable("roles");
-        b.HasKey(x => x.Id);
-        b.Property(x => x.Name).HasMaxLength(64).IsRequired();
-        b.HasIndex(x => x.Name).IsUnique();
-    }
-}
-
 public sealed class UserRoleConfiguration : IEntityTypeConfiguration<UserRole>
 {
     public void Configure(EntityTypeBuilder<UserRole> b)
     {
         b.ToTable("user_roles");
         b.HasKey(x => new { x.UserId, x.RoleId });
-    }
-}
-
-public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RolePermission>
-{
-    public void Configure(EntityTypeBuilder<RolePermission> b)
-    {
-        b.ToTable("role_permissions");
-        b.HasKey(x => new { x.RoleId, x.Permission });
-        b.Property(x => x.Permission).HasMaxLength(100);
+        b.Property(x => x.AssignedBy).HasMaxLength(256).IsRequired();
     }
 }
 

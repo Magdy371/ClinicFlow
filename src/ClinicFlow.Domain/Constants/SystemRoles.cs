@@ -2,7 +2,7 @@ namespace ClinicFlow.Domain.Constants;
 
 public static class SystemRoles
 {
-    public const string SuperAdmin = "SuperAdmin";
+    public const string MasterAdmin = "MasterAdmin";
     public const string ClinicAdmin = "ClinicAdmin";
     public const string Doctor = "Doctor";
     public const string Nurse = "Nurse";
@@ -13,16 +13,18 @@ public static class SystemRoles
     public static readonly IReadOnlyDictionary<string, string[]> DefaultRolePermissions =
         new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
-            [SuperAdmin] = [.. Permissions.All],
+            [MasterAdmin] = [.. Permissions.All],
             [ClinicAdmin] =
             [
                 Permissions.ClinicsRead, Permissions.ClinicsWrite,
                 Permissions.PatientsRead, Permissions.PatientsWrite,
                 Permissions.AppointmentsRead, Permissions.AppointmentsSchedule, Permissions.AppointmentsManageStatus,
-                Permissions.MedicalRecordsRead, Permissions.PrescriptionsRead, Permissions.LabOrdersRead,
+                Permissions.MedicalRecordsRead, Permissions.PrescriptionsRead, Permissions.ImagingRead, Permissions.LabOrdersRead,
                 Permissions.BillingRead, Permissions.BillingManage,
+                Permissions.NotificationsRead, Permissions.NotificationsSend,
                 Permissions.InventoryRead, Permissions.InventoryManage,
-                Permissions.UsersManage, Permissions.AuditLogsRead
+                Permissions.UsersManage, Permissions.AuditLogsRead,
+                Permissions.RolesRead, Permissions.PermissionsRead
             ],
             [Doctor] =
             [
@@ -31,7 +33,9 @@ public static class SystemRoles
                 Permissions.AppointmentsRead, Permissions.AppointmentsManageStatus,
                 Permissions.MedicalRecordsRead, Permissions.MedicalRecordsWrite,
                 Permissions.PrescriptionsRead, Permissions.PrescriptionsIssue,
-                Permissions.LabOrdersRead, Permissions.LabOrdersWrite
+                Permissions.ImagingRead, Permissions.ImagingUpload,
+                Permissions.LabOrdersRead, Permissions.LabOrdersWrite,
+                Permissions.NotificationsRead, Permissions.NotificationsSend
             ],
             [Nurse] =
             [
@@ -39,13 +43,16 @@ public static class SystemRoles
                 Permissions.PatientsRead,
                 Permissions.AppointmentsRead, Permissions.AppointmentsManageStatus,
                 Permissions.MedicalRecordsRead, Permissions.PrescriptionsRead,
-                Permissions.LabOrdersRead, Permissions.InventoryRead
+                Permissions.ImagingRead, Permissions.ImagingUpload,
+                Permissions.LabOrdersRead, Permissions.InventoryRead,
+                Permissions.NotificationsRead
             ],
             [Receptionist] =
             [
                 Permissions.ClinicsRead,
                 Permissions.PatientsRead, Permissions.PatientsWrite,
-                Permissions.AppointmentsRead, Permissions.AppointmentsSchedule, Permissions.AppointmentsManageStatus
+                Permissions.AppointmentsRead, Permissions.AppointmentsSchedule, Permissions.AppointmentsManageStatus,
+                Permissions.NotificationsRead, Permissions.NotificationsSend
             ],
             [BillingClerk] =
             [
@@ -59,7 +66,9 @@ public static class SystemRoles
                 Permissions.ClinicsRead,
                 Permissions.AppointmentsRead,
                 Permissions.PrescriptionsRead,
-                Permissions.BillingRead
+                Permissions.ImagingRead,
+                Permissions.BillingRead,
+                Permissions.NotificationsRead
             ]
         };
 }

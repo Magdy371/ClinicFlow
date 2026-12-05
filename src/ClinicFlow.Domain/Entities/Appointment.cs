@@ -12,6 +12,10 @@ public sealed class Appointment : AuditableEntity
     public DateTimeOffset ScheduledStartUtc { get; private set; }
     public DateTimeOffset ScheduledEndUtc { get; private set; }
     public AppointmentStatus Status { get; private set; } = AppointmentStatus.Scheduled;
+    public VisitType VisitType { get; private set; } = VisitType.FirstVisit;
+    public Guid? ParentAppointmentId { get; private set; }
+    public DateTimeOffset? RevisionEligibleUntilUtc { get; private set; }
+    public decimal AppliedFee { get; private set; }
     public string Reason { get; private set; } = string.Empty;
     public string? Notes { get; private set; }
     public string? IdempotencyKey { get; private set; }
@@ -29,13 +33,19 @@ public sealed class Appointment : AuditableEntity
         DateTimeOffset scheduledStartUtc,
         DateTimeOffset scheduledEndUtc,
         string reason,
-        string? idempotencyKey = null)
+        string? idempotencyKey = null,
+        VisitType visitType = VisitType.FirstVisit,
+        Guid? parentAppointmentId = null,
+        decimal appliedFee = 0m)
     {
         if (scheduledEndUtc <= scheduledStartUtc)
             throw new DomainException("INVALID_TIME_RANGE", "Appointment end time must be after start time.");
 
         if ((scheduledEndUtc - scheduledStartUtc) > TimeSpan.FromHours(4))
             throw new DomainException("SLOT_TOO_LONG", "Outpatient appointments cannot exceed 4 hours.");
+
+        if (visitType == VisitType.Revision && parentAppointmentId is null)
+            throw new DomainException("PARENT_APPOINTMENT_REQUIRED", "Revision visits must reference an original completed appointment.");
 
         ClinicId = clinicId;
         PatientId = patientId;
@@ -44,11 +54,11 @@ public sealed class Appointment : AuditableEntity
         ScheduledEndUtc = scheduledEndUtc;
         Reason = reason.Trim();
         IdempotencyKey = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim();
+        VisitType = visitType;
+        ParentAppointmentId = parentAppointmentId;
+        AppliedFee = Math.Max(0m, appliedFee);
     }
 
-    /// <summary>
-    /// Enforces a strict clinical workflow state machine for appointment transitions.
-    /// </summary>
     public void TransitionTo(AppointmentStatus nextStatus, string? notes = null)
     {
         var allowed = (Status, nextStatus) switch
@@ -71,4 +81,18 @@ public sealed class Appointment : AuditableEntity
         if (!string.IsNullOrWhiteSpace(notes))
             Notes = notes.Trim();
     }
+
+    public void OpenRevisionWindow(int windowDays)
+    {
+        if (Status != AppointmentStatus.Completed || VisitType != VisitType.FirstVisit || windowDays <= 0)
+            return;
+
+        RevisionEligibleUntilUtc = DateTimeOffset.UtcNow.AddDays(windowDays);
+    }
+
+    public bool IsRevisionEligible(DateTimeOffset atUtc)
+        => Status == AppointmentStatus.Completed
+           && VisitType == VisitType.FirstVisit
+           && RevisionEligibleUntilUtc.HasValue
+           && atUtc <= RevisionEligibleUntilUtc.Value;
 }
